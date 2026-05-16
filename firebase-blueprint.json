@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "System users including cooperative staff and members.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["Manager", "Treasurer", "Clerical Staff", "Member"] },
+        "memberId": { "type": "string", "description": "Auto-generated membership number" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "accountStatus": { "type": "string", "enum": ["Active", "Pending", "Suspended"] },
+        "photoUrl": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "accountStatus"]
+    },
+    "Saving": {
+      "title": "Member Savings",
+      "description": "Real-time savings account balance for a member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "balance": { "type": "number" },
+        "lastTransactionAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance"]
+    },
+    "Transaction": {
+      "title": "Savings Transaction",
+      "description": "Record of a deposit or withdrawal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["Deposit", "Withdrawal"] },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "description": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "timestamp"]
+    },
+    "Loan": {
+      "title": "Loan Application",
+      "description": "Member loan requests and active loan tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "principal": { "type": "number" },
+        "interestRate": { "type": "number" },
+        "termMonths": { "type": "number" },
+        "totalPayable": { "type": "number" },
+        "balance": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected", "Paid", "Defaulted"] },
+        "purpose": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "approvedBy": { "type": "string" }
+      },
+      "required": ["userId", "principal", "status", "createdAt"]
+    },
+    "Payment": {
+      "title": "Loan Payment",
+      "description": "Installment payments made towards a loan.",
+      "type": "object",
+      "properties": {
+        "loanId": { "type": "string" },
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["loanId", "userId", "amount", "timestamp"]
+    },
+    "Notification": {
+      "title": "System Notification",
+      "description": "Alerts for users regarding payments, approvals, or announcements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "type": { "type": "string", "enum": ["PaymentDue", "Approval", "System"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data stored by UID."
+    },
+    "/savings/{userId}": {
+      "schema": "Saving",
+      "description": "Single savings balance document per user."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Individual deposit/withdrawal history."
+    },
+    "/loans/{loanId}": {
+      "schema": "Loan",
+      "description": "Loan application and tracking documents."
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "History of loan repayments."
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications."
+    }
+  }
+}

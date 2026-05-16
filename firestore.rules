@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // GLOBAL HELPERS
+    // -------------------------------------------------------------------------
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    
+    function hasProfile() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    
+    function getProfile() { 
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; 
+    }
+    
+    function isAdmin() { 
+       return isVerified() && (
+         request.auth.token.email == 'ceralvoj15@gmail.com' ||
+         (hasProfile() && (getProfile().role == 'Manager' || getProfile().role == 'Treasurer'))
+       ); 
+    }
+    
+    function isStaff() { 
+      return isVerified() && (
+        isAdmin() || 
+        (hasProfile() && getProfile().role == 'Clerical Staff')
+      ); 
+    }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Default Deny
+    match /{document=**} { allow read, write: if false; }
+
+    // -------------------------------------------------------------------------
+    // USERS COLLECTION
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isVerified();
+      allow list: if isStaff();
+      allow create: if isVerified() && isOwner(userId) && 
+                      incoming().keys().hasAll(['uid', 'email', 'role', 'accountStatus', 'createdAt']) &&
+                      incoming().role == 'Member'; // Can only join as member by default
+      allow update: if isVerified() && (isOwner(userId) && (
+                      incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'address', 'photoUrl'])
+                    ) || isAdmin());
+    }
+
+    // -------------------------------------------------------------------------
+    // SAVINGS COLLECTION
+    // -------------------------------------------------------------------------
+    match /savings/{userId} {
+      allow get: if isVerified() && (isOwner(userId) || isStaff());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isOwner(userId);
+      allow update: if isAdmin() || (isVerified() && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'lastTransactionAt']));
+    }
+
+    // -------------------------------------------------------------------------
+    // TRANSACTIONS COLLECTION
+    // -------------------------------------------------------------------------
+    match /transactions/{transactionId} {
+      allow get: if isVerified() && (isOwner(existing().userId) || isStaff());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isStaff());
+      allow create: if isVerified() && (isOwner(incoming().userId) || isStaff()) && 
+                      incoming().amount is number && incoming().amount > 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // LOANS COLLECTION
+    // -------------------------------------------------------------------------
+    match /loans/{loanId} {
+      allow get: if isVerified() && (isOwner(existing().userId) || isStaff());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isStaff());
+      allow create: if isVerified() && isOwner(incoming().userId);
+      allow update: if isStaff();
+      allow delete: if isAdmin() && existing().status == 'Pending';
+    }
+
+    // -------------------------------------------------------------------------
+    // PAYMENTS COLLECTION
+    // -------------------------------------------------------------------------
+    match /payments/{paymentId} {
+      allow get: if isVerified() && (isOwner(existing().userId) || isStaff());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isStaff());
+      allow create: if isVerified() && isOwner(incoming().userId);
+    }
+
+    // -------------------------------------------------------------------------
+    // NOTIFICATIONS COLLECTION
+    // -------------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow get, list: if isVerified() && isOwner(resource.data.userId);
+      allow update: if isVerified() && isOwner(existing().userId) && 
+                      incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow create: if isStaff();
+    }
+  }
+}
